@@ -64,14 +64,28 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 .foot{margin-top:22px;font-size:12px;color:#8A8172;text-align:center;line-height:1.8}
 .tips summary{color:#BA7517}
 .tips-content{font-size:14px;color:#5A4630;background:#FFF9F0;border-radius:10px;padding:10px;margin-top:8px}
+.bus-stage{display:flex;gap:10px;margin-top:14px;align-items:stretch}
+.bus-box{flex:1;min-width:0;background:#FFFDF8;border-radius:14px;padding:10px;border:1px solid #EAE2D4}
+.bus-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+.bus-name{font-size:14px;font-weight:600;color:#185FA5}
+.bus-count{font-size:17px;font-weight:600;color:#A32D2D;text-align:right}
+.bus-count .ans{font-size:22px;color:#E24B4A}
+.bus-body{min-height:66px;background:#EAF4FD;border:2px dashed #5AA9E6;border-radius:10px;padding:8px;display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;justify-content:center}
+.person{width:16px;height:22px;position:relative;flex-shrink:0}
+.person::before{content:"";position:absolute;top:0;left:3px;width:10px;height:10px;border-radius:50%;background:#4A90D9}
+.person::after{content:"";position:absolute;top:11px;left:2px;width:12px;height:11px;border-radius:6px 6px 2px 2px;background:#4A90D9}
+.bus-side{width:100px;display:flex;flex-direction:column;gap:8px;justify-content:center}
+.bus-badge{font-size:13px;border-radius:10px;padding:8px 6px;text-align:center}
+.bus-badge.down{background:#FDF1DC;color:#BA7517;border:1px dashed #F4C470}
+.bus-badge.up{background:#EAF3DE;color:#3B6D11;border:1px dashed #97C459}
 </style>
 </head>
 <body>
 <div class="page">
 
 <header>
-<h1>分糖果 · 10以内</h1>
-<p class="sub">先看两个例题（有动画、有朗读），再做 10 道练习题。建议用手机 Safari 或 Chrome，打开声音。</p>
+<h1>公交车 &amp; 分糖果</h1>
+<p class="sub">先看例题（有动画、有朗读），再做练习题。建议用手机 Safari 或 Chrome，打开声音。</p>
 </header>
 
 <details class="section tips">
@@ -89,7 +103,14 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 <div id="practiceList"></div>
 </section>
 
-<p class="foot">分糖果三步法：一找角色，二算给完，三把糖还回去。<br>iPad / 手机均可打开本链接使用。</p>
+<section class="section">
+<h2 style="font-size:18px;font-weight:600">公交车上下车题</h2>
+<p class="sub" style="margin-top:4px">先看两道上车下车的例题，再练 6 道。记住：求原来，先退上车的、再补下车的。</p>
+<div id="busExamples"></div>
+<div id="busPracticeList"></div>
+</section>
+
+<p class="foot">分糖果三步法：一找角色，二算给完，三把糖还回去。<br>公交车题：先退上车的，再补下车的；顺向算就按上下车顺序算。<br>iPad / 手机均可打开本链接使用。</p>
 </div>
 
 <script>
@@ -285,6 +306,132 @@ function makeExample(cfg, container){
   restart();
 }
 
+function makeBus(cfg, container){
+  var html='<section class="section example" id="'+cfg.id+'">'+
+    '<div class="ex-head"><span class="badge">例题 '+cfg.no+'</span><h2>'+cfg.title+'</h2></div>'+
+    '<p class="q-text">'+cfg.text+'</p>'+
+    '<div class="btn-row"><button class="btn mini" data-act="read">朗读题目</button></div>'+
+    '<div class="bus-stage">'+
+      '<div class="bus-box">'+
+        '<div class="bus-head"><span class="bus-name">车上人数</span><span class="bus-count" id="'+cfg.id+'-count">0 人</span></div>'+
+        '<div class="bus-body" id="'+cfg.id+'-body"></div>'+
+      '</div>'+
+      '<div class="bus-side">'+
+        '<div class="bus-badge down">下去 '+cfg.down+' 人</div>'+
+        '<div class="bus-badge up">上来 '+cfg.up+' 人</div>'+
+      '</div>'+
+    '</div>'+
+    '<div class="calc-box" id="'+cfg.id+'-calc"></div>'+
+    '<p class="step-text" id="'+cfg.id+'-stepText">按「下一步」开始。</p>'+
+    '<div class="btn-row">'+
+      '<button class="btn ghost" id="'+cfg.id+'-restart">重新开始</button>'+
+      '<button class="btn ghost" id="'+cfg.id+'-speakStep">再听一遍</button>'+
+      '<span class="spacer"></span>'+
+      '<button class="btn primary" id="'+cfg.id+'-next">下一步</button>'+
+    '</div>'+
+    '<p class="progress" id="'+cfg.id+'-progress">0 / '+cfg.steps.length+'</p>'+
+    '<div class="done-tip" id="'+cfg.id+'-done" style="display:none">做完啦！点「重新开始」再做一遍。</div>'+
+  '</section>';
+  var wrap=container || document.getElementById("busExamples");
+  var tmp=document.createElement("div");
+  tmp.innerHTML=html;
+  var readBtn=tmp.querySelector('[data-act="read"]');
+  wrap.appendChild(tmp.firstChild);
+
+  var bodyEl=document.getElementById(cfg.id+"-body");
+  var countEl=document.getElementById(cfg.id+"-count");
+  var calcEl=document.getElementById(cfg.id+"-calc");
+  var stepTextEl=document.getElementById(cfg.id+"-stepText");
+  var progressEl=document.getElementById(cfg.id+"-progress");
+  var doneTip=document.getElementById(cfg.id+"-done");
+  var nextBtn=document.getElementById(cfg.id+"-next");
+  var restartBtn=document.getElementById(cfg.id+"-restart");
+  var speakStepBtn=document.getElementById(cfg.id+"-speakStep");
+
+  var step=-1, busy=false, state={n:0};
+  function addPersons(n){ for(var i=0;i<n;i++){var p=document.createElement("i");p.className="person";bodyEl.appendChild(p);} }
+  function clearPersons(){ var ps=bodyEl.querySelectorAll(".person"); for(var i=0;i<ps.length;i++){ps[i].remove();} }
+  function exitPersons(n,side){
+    var dir=side==="up"?1:-1;
+    var ps=Array.prototype.slice.call(bodyEl.querySelectorAll(".person")).slice(-n);
+    var anims=ps.map(function(p){return p.animate([
+      {transform:"translate(0,0)",opacity:1},
+      {transform:"translate("+(dir*74)+"px,-18px)",opacity:0}
+    ],{duration:800,easing:"ease-in",fill:"forwards"});});
+    return Promise.all(anims.map(function(a){return a.finished;})).then(function(){
+      for(var i=0;i<ps.length;i++){ps[i].remove();}
+    });
+  }
+  function enterPersons(n,side){
+    var dir=side==="up"?1:-1;
+    var anims=[];
+    for(var i=0;i<n;i++){
+      var p=document.createElement("i");p.className="person";bodyEl.appendChild(p);
+      anims.push(p.animate([
+        {transform:"translate("+(dir*80)+"px,8px)",opacity:0},
+        {transform:"translate(0,0)",opacity:1}
+      ],{duration:700,easing:"ease-out"}));
+    }
+    return Promise.all(anims.map(function(a){return a.finished;})).then(function(){});
+  }
+  function updateCount(s){
+    var label="";
+    if(s&&s.answer){label=cfg.answerLabel;}
+    else if(s&&s.action&&s.action.label){label=s.action.label;}
+    if(label){countEl.innerHTML=label+' <b class="ans">'+state.n+'</b> 人';}
+    else{countEl.textContent=state.n+" 人";}
+  }
+  function setEnabled(v){nextBtn.disabled=!v;restartBtn.disabled=!v;speakStepBtn.disabled=!v;}
+  function restart(){
+    if(window.speechSynthesis){window.speechSynthesis.cancel();}
+    step=-1;busy=false;state={n:0};
+    clearPersons();
+    countEl.textContent="0 人";
+    calcEl.textContent="";
+    stepTextEl.textContent="按「下一步」开始。";
+    progressEl.textContent="0 / "+cfg.steps.length;
+    doneTip.style.display="none";
+    setEnabled(true);
+    nextBtn.textContent="下一步";
+  }
+  function doStep(){
+    if(busy||step>=cfg.steps.length-1){return;}
+    busy=true;setEnabled(false);
+    step++;
+    var s=cfg.steps[step];
+    stepTextEl.textContent=s.text;
+    progressEl.textContent=(step+1)+" / "+cfg.steps.length;
+    calcEl.textContent=s.calc||"";
+    var chain=Promise.resolve();
+    if(s.action){
+      if(s.action.type==="show"){
+        clearPersons();
+        addPersons(s.action.n);
+        state.n=s.action.n;
+        updateCount(s);
+      }else if(s.action.type==="exit"){
+        chain=exitPersons(s.action.n,s.action.side).then(function(){state.n-=s.action.n;updateCount(s);});
+      }else if(s.action.type==="enter"){
+        chain=enterPersons(s.action.n,s.action.side).then(function(){state.n+=s.action.n;updateCount(s);});
+      }
+    }
+    if(step===cfg.steps.length-1){
+      doneTip.style.display="block";
+      nextBtn.textContent="看完了";
+    }
+    if(s.say){speak(s.say);}
+    chain.then(function(){busy=false;setEnabled(true);});
+  }
+  nextBtn.addEventListener("click",doStep);
+  restartBtn.addEventListener("click",restart);
+  speakStepBtn.addEventListener("click",function(){
+    if(step<0){speak("按下一步开始。");return;}
+    speak(cfg.steps[step].say||cfg.steps[step].text);
+  });
+  readBtn.addEventListener("click",function(){speak(cfg.text);});
+  restart();
+}
+
 makeExample({
   id:"ex1",no:1,
   title:"小花给小明 2 颗",
@@ -316,6 +463,143 @@ makeExample({
     {text:"第六步：验算。小明原来 10 颗，给出去 2 颗剩 8 颗；小花原来 6 颗，收到 2 颗变 8 颗。一样多，答对了！",say:"第六步，验算。小明原来十颗，给出去两颗，还剩八颗。小花原来六颗，收到两颗，也是八颗。一样多，答对了。",calc:"10 \u2212 2 = 8"}
   ]
 });
+
+var busEx1={
+  id:"bus1",no:1,
+  title:"下去 5 人，上来 3 人",
+  text:"车到站了，下去了 5 人，上来了 3 人，车上现在有 6 人，请问原来车上有几人？",
+  down:5,up:3,answer:8,answerLabel:"原来",
+  steps:[
+    {text:"第一步：找变化。下去了 5 人，车上少了 5 人；上来了 3 人，车上多了 3 人。现在有 6 人，问原来有几人？",say:"第一步，找变化。下去了五人，车上少了五人。上来了三人，车上多了三人。现在车上六人，问原来有几人？原来一定比现在多。", },
+    {text:"第二步：先看现在。把车摆出来，车上现在有 6 人。",say:"第二步，先看现在。车上现在有六个人。",action:{type:"show",n:6,label:"现在"}},
+    {text:"第三步：先退上车的。现在这 6 人里，有 3 人是刚上来的，先把他们退回去：6 − 3 = 3，上车前车上有 3 人。",say:"第三步，先退上车的。现在这六个人里，有三个是刚上来的，先退回去。六减三等于三。上车前车上有三个人。",action:{type:"exit",n:3,side:"up"},calc:"6 − 3 = 3"},
+    {text:"第四步：再补下车的。上车前只有 3 人可不对，那 5 人在下车前还在车上，把 5 人请回来：3 + 5 = 8，原来车上有 8 人！",say:"第四步，再补下车的。上车前只有三个可不对，那五个人在下车前还在车上，把五个人请回来。三加五等于八。原来车上有八个人！",action:{type:"enter",n:5,side:"down"},calc:"3 + 5 = 8",answer:true},
+    {text:"第五步：验算。8 − 5 + 3 = 6，和题目里一样，答对了！",say:"第五步，验算。八减五加三等于六，和题目里一样，答对了！",calc:"8 − 5 + 3 = 6"}
+  ]
+};
+makeBus(busEx1);
+
+var busEx2={
+  id:"bus2",no:2,
+  title:"原来 10 人，下去 3 人，上来 5 人",
+  text:"车上有 10 人，下去了 3 人，上来了 5 人，请问车上现在有多少个人？",
+  down:3,up:5,answer:12,answerLabel:"现在",
+  steps:[
+    {text:"第一步：找顺序。原来 10 人，先下去 3 人，再上来 5 人，问车上现在有多少人。",say:"第一步，找顺序。车上原来有十个人，先下去三个，再上来五个，问车上现在有多少人。"},
+    {text:"第二步：摆一摆。车上原来有 10 人。",say:"第二步，摆一摆。车上原来有十个人。",action:{type:"show",n:10,label:"原来"}},
+    {text:"第三步：下车。下去 3 人：10 − 3 = 7，车上剩 7 人。",say:"第三步，下车。下去三个人。十减三等于七，车上剩七个人。",action:{type:"exit",n:3,side:"down"},calc:"10 − 3 = 7"},
+    {text:"第四步：上车。上来 5 人：7 + 5 = 12，车上现在有 12 人！",say:"第四步，上车。上来五个人。七加五等于十二，车上现在有十二个人！",action:{type:"enter",n:5,side:"up"},calc:"7 + 5 = 12",answer:true},
+    {text:"第五步：验算。10 − 3 + 5 = 12，和题目里一样，答对了！",say:"第五步，验算。十减三加五等于十二，和题目里一样，答对了！",calc:"10 − 3 + 5 = 12"}
+  ]
+};
+makeBus(busEx2);
+
+var busProblems=[
+  {mode:"back",down:2,up:4,now:7},
+  {mode:"back",down:3,up:2,now:8},
+  {mode:"back",down:1,up:5,now:6},
+  {mode:"fwd",start:9,down:2,up:4},
+  {mode:"fwd",start:6,down:1,up:3},
+  {mode:"fwd",start:8,down:4,up:5}
+];
+
+function busCfgAsPractice(p,idx){
+  var isBack=p.mode==="back";
+  if(isBack){
+    p.answer=p.now-p.up+p.down;
+  }else{
+    p.answer=p.start-p.down+p.up;
+  }
+  var text=isBack
+    ? "车到站了，下去了 "+p.down+" 人，上来了 "+p.up+" 人，车上现在有 "+p.now+" 人，请问原来车上有几人？"
+    : "车上有 "+p.start+" 人，下去了 "+p.down+" 人，上来了 "+p.up+" 人，请问车上现在有多少人？";
+  var mid1=isBack?p.now-p.up:p.start-p.down;
+  var calc1=isBack?(p.now+" − "+p.up+" = "+mid1):(p.start+" − "+p.down+" = "+mid1);
+  var calc2=isBack?(mid1+" + "+p.down+" = "+p.answer):(mid1+" + "+p.up+" = "+p.answer);
+  var check=isBack?(p.answer+" − "+p.down+" + "+p.up+" = "+p.now):(p.start+" − "+p.down+" + "+p.up+" = "+p.answer);
+  var steps=[];
+  if(isBack){
+    steps=[
+      {text:"第一步：找变化。下去了 "+p.down+" 人、上来了 "+p.up+" 人，现在 "+p.now+" 人，问原来。",say:"第一步，找变化。下去了 "+p.down+" 人，上来了 "+p.up+" 人，现在车上 "+p.now+" 人，问原来有几人。"},
+      {text:"第二步：先看现在。车上现在有 "+p.now+" 人。",say:"第二步，先看现在。车上现在有 "+p.now+" 人。",action:{type:"show",n:p.now,label:"现在"}},
+      {text:"第三步：先退上车的。把刚上来的 "+p.up+" 人退回去："+calc1+"，上车前有 "+mid1+" 人。",say:"第三步，先退上车的。把刚上来的 "+p.up+" 人退回去。"+calc1+"，上车前有 "+mid1+" 人。",action:{type:"exit",n:p.up,side:"up"},calc:calc1},
+      {text:"第四步：再补下车的。把下去的 "+p.down+" 人请回来："+calc2+"，原来车上有 "+p.answer+" 人！",say:"第四步，再补下车的。把下去的 "+p.down+" 人请回来。"+calc2+"，原来车上有 "+p.answer+" 人！",action:{type:"enter",n:p.down,side:"down"},calc:calc2,answer:true},
+      {text:"第五步：验算。"+check+"，答对了！",say:"第五步，验算。"+check+"，答对了！",calc:check}
+    ];
+  }else{
+    steps=[
+      {text:"第一步：找顺序。原来 "+p.start+" 人，先下去 "+p.down+" 人，再上来 "+p.up+" 人，问现在。",say:"第一步，找顺序。原来 "+p.start+" 人，先下去 "+p.down+" 人，再上来 "+p.up+" 人，问现在有几人。"},
+      {text:"第二步：摆一摆。车上原来有 "+p.start+" 人。",say:"第二步，摆一摆。车上原来有 "+p.start+" 人。",action:{type:"show",n:p.start,label:"原来"}},
+      {text:"第三步：下车。下去 "+p.down+" 人："+calc1+"。",say:"第三步，下车。下去 "+p.down+" 人。"+calc1+"。",action:{type:"exit",n:p.down,side:"down"},calc:calc1},
+      {text:"第四步：上车。上来 "+p.up+" 人："+calc2+"，车上现在有 "+p.answer+" 人！",say:"第四步，上车。上来 "+p.up+" 人。"+calc2+"，车上现在有 "+p.answer+" 人！",action:{type:"enter",n:p.up,side:"up"},calc:calc2,answer:true},
+      {text:"第五步：验算。"+check+"，答对了！",say:"第五步，验算。"+check+"，答对了！",calc:check}
+    ];
+  }
+  return {
+    id:"bp"+idx,no:idx,
+    title:"第 "+idx+" 题",
+    text:text,
+    down:p.down,up:p.up,answer:p.answer,
+    answerLabel:isBack?"原来":"现在",
+    steps:steps
+  };
+}
+
+function buildBusPractice(){
+  var list=document.getElementById("busPracticeList");
+  busProblems.forEach(function(p,i){
+    var cfg=busCfgAsPractice(p,i+1);
+    var isBack=p.mode==="back";
+    var stepsText=cfg.steps.map(function(s){return s.text;}).join(" ");
+    var card=document.createElement("div");
+    card.className="practice-card";
+    card.innerHTML='<div class="card-top"><span class="qno">第 '+(i+1)+' 题</span><span class="qtype">题型 '+(isBack?"1（问原来）":"2（问现在）")+'</span><button class="btn mini" data-act="read">读题</button></div>'+
+      '<p class="q-text">'+cfg.text+'</p>'+
+      '<div class="answer-row"><span>答案</span><input type="number" inputmode="numeric" placeholder="?" aria-label="答案"><span>人</span><button class="btn primary mini" data-act="check">检查</button></div>'+
+      '<div class="feedback" data-role="fb"></div>'+
+      '<div class="btn-row summary-line"><button class="btn mini play" data-act="play">播放讲解动画</button><button class="btn mini" data-act="talk">朗读讲解</button></div>'+
+      '<div class="mini-player" data-role="player"></div>'+
+      '<details><summary>看讲解（含答案）</summary>'+
+        '<ol class="step-list"><li>'+cfg.steps.map(function(s){return s.text;}).join("</li><li>")+'</li><li class="answer-line">答案：'+cfg.answer+' 人</li></ol>'+
+      '</details>';
+    list.appendChild(card);
+    var input=card.querySelector("input");
+    var fb=card.querySelector('[data-role="fb"]');
+    function check(){
+      var v=input.value.trim();
+      if(v===""){fb.textContent="先输入一个数，再点检查。";fb.className="feedback no";return;}
+      var num=parseInt(v,10);
+      if(num===cfg.answer){
+        fb.textContent="对啦！答案是 "+cfg.answer+" 人。";
+        fb.className="feedback ok";
+        speak("答对啦！答案是 "+cfg.answer+" 人。");
+      }else{
+        fb.textContent="还不对，再想想。先看看是问原来还是问现在。";
+        fb.className="feedback no";
+        speak("还不对，再想想。问原来，就先退上车的，再补下车的；顺向算，就按上下车顺序算。");
+      }
+    }
+    card.querySelector('[data-act="check"]').addEventListener("click",check);
+    input.addEventListener("keydown",function(e){if(e.key==="Enter"){check();}});
+    card.querySelector('[data-act="read"]').addEventListener("click",function(){speak(cfg.text);});
+    card.querySelector('[data-act="talk"]').addEventListener("click",function(){speak(stepsText);});
+    var playerEl=card.querySelector('[data-role="player"]');
+    var playBtn=card.querySelector('[data-act="play"]');
+    var open={btn:null,player:null};
+    playBtn.addEventListener("click",function(){
+      if(open.btn===playBtn){
+        open.btn.textContent="播放讲解动画";
+        open.player.innerHTML="";
+        open={btn:null,player:null};
+        return;
+      }
+      if(open.btn){open.btn.textContent="播放讲解动画";open.player.innerHTML="";}
+      makeBus(busCfgAsPractice(p,i+1),playerEl);
+      playBtn.textContent="收起讲解";
+      open={btn:playBtn,player:playerEl};
+    });
+  });
+}
 
 var PROBLEMS=[
   {type:"A",receiver:"小明",giver:"小花",n:1,receiverStart:3},
@@ -411,6 +695,7 @@ function buildPractice(){
   });
 }
 buildPractice();
+buildBusPractice();
 })();
 </script>
 </body>
