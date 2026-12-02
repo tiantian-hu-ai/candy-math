@@ -24,7 +24,7 @@ h1{font-size:25px;font-weight:600;color:#A32D2D}
 .btn:disabled{opacity:.45}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .btn-row .spacer{flex:1}
-.stage{display:flex;gap:8px;margin-top:14px;align-items:stretch}
+.stage{display:flex;gap:8px;margin-top:14px;align-items:stretch;position:relative}
 .kid{flex:1;min-width:0;background:#FFFDF8;border-radius:14px;padding:10px;border:1px solid #EAE2D4}
 .kid .name{font-size:16px;font-weight:600;text-align:center}
 .role-tag{display:block;text-align:center;font-size:12px;margin:4px auto 8px;border-radius:999px;padding:2px 8px;width:max-content}
@@ -33,6 +33,7 @@ h1{font-size:25px;font-weight:600;color:#A32D2D}
 .kid.receiver .name{color:#185FA5}
 .kid.receiver .role-tag{background:#E4F0FB;color:#185FA5}
 .plate{min-height:96px;background:#FFF6E6;border:2px dashed #F4C470;border-radius:12px;padding:10px;display:flex;flex-wrap:wrap;gap:6px;align-content:flex-start;justify-content:center}
+.qmark{display:block;width:100%;text-align:center;font-size:34px;font-weight:600;color:#E8B25F;line-height:1;align-self:center}
 .candy{width:22px;height:22px;border-radius:50% 50% 48% 52%;background:var(--cc);display:inline-block;position:relative;box-shadow:inset -3px -4px 0 rgba(0,0,0,.06)}
 .candy::after{content:"";position:absolute;left:4px;top:3px;width:6px;height:5px;border-radius:50%;background:rgba(255,255,255,.55)}
 .count{text-align:center;font-size:13px;color:#8A8172;margin-top:8px}
@@ -108,6 +109,8 @@ function speak(text){
   }catch(e){}
 }
 function addCandies(plate,count){
+  var q=plate.querySelector(".qmark");
+  if(q){q.remove();}
   var start=parseInt(plate.dataset.n||"0",10);
   for(var i=0;i<count;i++){
     var c=document.createElement("i");
@@ -118,28 +121,45 @@ function addCandies(plate,count){
   plate.dataset.n=String(start+count);
 }
 function clearPlate(plate){
+  var q=plate.querySelector(".qmark");
+  if(q){q.remove();}
   var cs=plate.querySelectorAll(".candy");
   for(var i=0;i<cs.length;i++){cs[i].remove();}
   plate.dataset.n="0";
 }
+function addQmark(plate){
+  var q=document.createElement("span");
+  q.className="qmark";
+  q.textContent="?";
+  plate.appendChild(q);
+}
 function moveCandies(fromPlate,toPlate,count){
-  var candies=Array.prototype.slice.call(fromPlate.querySelectorAll(".candy")).slice(-count);
+  var stage=fromPlate.closest(".stage");
+  var sr=stage.getBoundingClientRect();
+  var fr=fromPlate.getBoundingClientRect();
   var tr=toPlate.getBoundingClientRect();
-  var tx=tr.left+tr.width/2;
-  var ty=tr.top+tr.height/2;
-  var anims=candies.map(function(c){
-    var r=c.getBoundingClientRect();
-    var dx=tx-(r.left+r.width/2);
-    var dy=ty-(r.top+r.height/2);
-    return c.animate([
+  var sx=fr.left-sr.left+fr.width/2;
+  var sy=fr.top-sr.top+fr.height/2;
+  var tx=tr.left-sr.left+tr.width/2;
+  var ty=tr.top-sr.top+tr.height/2;
+  var dx=tx-sx, dy=ty-sy;
+  var anims=[];
+  for(var i=0;i<count;i++){
+    var c=document.createElement("i");
+    c.className="candy";
+    c.setAttribute("data-fly","1");
+    c.style.cssText="position:absolute;left:"+sx+"px;top:"+sy+"px;margin:-11px 0 0 -11px;z-index:6";
+    c.style.setProperty("--cc",COLORS[i%COLORS.length]);
+    stage.appendChild(c);
+    anims.push(c.animate([
       {transform:"translate(0,0)",opacity:1},
       {transform:"translate("+dx+"px,"+dy+"px)",opacity:1,offset:0.82},
       {transform:"translate("+dx+"px,"+dy+"px)",opacity:0}
-    ],{duration:950,easing:"cubic-bezier(.3,.7,.4,1)",fill:"forwards"});
-  });
+    ],{duration:950,easing:"cubic-bezier(.3,.7,.4,1)",fill:"forwards"}));
+  }
   return Promise.all(anims.map(function(a){return a.finished;})).then(function(){
-    for(var i=0;i<candies.length;i++){candies[i].remove();}
-    fromPlate.dataset.n=String(Math.max(0,parseInt(fromPlate.dataset.n||"0",10)-count));
+    var flys=stage.querySelectorAll('.candy[data-fly="1"]');
+    for(var i=0;i<flys.length;i++){flys[i].remove();}
     addCandies(toPlate,count);
   });
 }
@@ -168,6 +188,7 @@ function makeExample(cfg){
   var wrap=document.getElementById("examplesWrap");
   var tmp=document.createElement("div");
   tmp.innerHTML=html;
+  var readBtn=tmp.querySelector('[data-act="read"]');
   wrap.appendChild(tmp.firstChild);
 
   var givPlate=document.getElementById(cfg.id+"-givPlate");
@@ -181,19 +202,19 @@ function makeExample(cfg){
   var nextBtn=document.getElementById(cfg.id+"-next");
   var restartBtn=document.getElementById(cfg.id+"-restart");
   var speakStepBtn=document.getElementById(cfg.id+"-speakStep");
-  var readBtn=tmp.querySelector('[data-act="read"]');
 
   var step=-1;
   var busy=false;
   var state={g:0,r:0};
 
   function updateCounts(){
-    var gTxt=state.g+" 颗", rTxt=state.r+" 颗";
-    if(step>=4){givCount.innerHTML='原来 <span class="ans">'+cfg.giverStart+'</span> 颗';}
-    else{givCount.textContent=gTxt;}
-    recvCount.textContent=rTxt;
+    var gTxt="0 颗";
+    if(step===1||step===2){gTxt="原来 ? 颗";}
+    else if(step===3){gTxt="给完后 "+cfg.giveAfter+" 颗";}
+    else if(step>=4){gTxt='原来 <span class="ans">'+cfg.giverStart+'</span> 颗';}
+    givCount.innerHTML=gTxt;
+    recvCount.textContent=state.r+" 颗";
   }
-  function setPlates(g,r){state.g=g;state.r=r;updateCounts();}
   function renderCalc(){
     calc.textContent="";
     if(step===3){calc.textContent=cfg.receiverStart+" + "+cfg.n+" = "+cfg.giveAfter;}
@@ -209,6 +230,7 @@ function makeExample(cfg){
     if(window.speechSynthesis){window.speechSynthesis.cancel();}
     step=-1;busy=false;state={g:0,r:0};
     clearPlate(givPlate);clearPlate(recvPlate);
+    updateCounts();
     calc.textContent="";
     stepText.textContent="按「下一步」开始。";
     progress.textContent="0 / "+cfg.steps.length;
@@ -227,15 +249,18 @@ function makeExample(cfg){
     var chain=Promise.resolve();
     if(s.action==="init"){
       clearPlate(givPlate);clearPlate(recvPlate);
-      addCandies(givPlate,cfg.giverStart);
+      addQmark(givPlate);
       addCandies(recvPlate,cfg.receiverStart);
-      state.g=cfg.giverStart;state.r=cfg.receiverStart;
+      state.r=cfg.receiverStart;
       updateCounts();
     }else if(s.action==="move"){
       chain=moveCandies(givPlate,recvPlate,cfg.n).then(function(){
-        state.g=cfg.giveAfter;state.r=cfg.giveAfter;
-        setPlates(state.g,state.r);
+        state.r=cfg.giveAfter;
+        updateCounts();
       });
+    }else if(s.action==="shared"){
+      addCandies(givPlate,cfg.giveAfter);
+      updateCounts();
     }
     if(step>=4){updateCounts();}
     if(step===cfg.steps.length-1){
@@ -266,9 +291,9 @@ makeExample({
   steps:[
     {text:"第一步：找角色。谁把糖给出去了？是【小花】。谁收到了糖？是【小明】。",say:"第一步，找角色。谁把糖给出去了？是小花。谁收到了糖？是小明。"},
     {text:"第二步：先摆一摆。小明原来有 4 颗，小花原来有 ? 颗，我们要想办法把它找出来。",say:"第二步，先摆一摆。小明原来有四颗糖。小花原来有多少颗？这是我们要求的问题。",action:"init"},
-    {text:"第三步：给糖。小花拿出 2 颗，飞到小明手里，小明变成 6 颗。",say:"第三步，给糖。小花拿出两颗糖，飞到小明手里。小明的糖从四颗变成六颗。",action:"move"},
-    {text:"第四步：算一样多。小明 4 + 2 = 6，给完后两人一样多，所以小花现在也是 6 颗。",say:"第四步，算一样多。小明收到两颗变成六颗。给完后两人一样多，所以小花现在也是六颗。算式是四加二等于六。",calc:"4 + 2 = 6"},
-    {text:"第五步：把糖还回去。小花刚给出去 2 颗，现在问原来，就要把 2 颗还回去：6 + 2 = 8。",say:"第五步，把糖还回去。小花刚给出去两颗，现在问原来，就要把两颗糖还回去。六加二等于八。小花原来有八颗。",calc:"6 + 2 = 8"},
+    {text:"第三步：给糖。小花给了小明 2 颗，这 2 颗糖从小花手里送过去，小明变成 6 颗（小花原来有几颗，先不着急看）。",say:"第三步，给糖。小花给了小明两颗糖。这两颗糖从小花手里送过去。小明从四颗变成六颗。小花原来有几颗？先不着急看。",action:"move"},
+    {text:"第四步：算一样多。小明 4 + 2 = 6，给完后两人一样多，所以小花现在也是 6 颗。",say:"第四步，算一样多。小明收到两颗变成六颗。给完后两人一样多，所以小花现在也是六颗。算式是四加二等于六。",action:"shared",calc:"4 + 2 = 6"},
+    {text:"第五步：把糖还回去。小花刚给出去 2 颗，现在问原来，把 2 颗还回去：6 + 2 = 8，小花原来有 8 颗！",say:"第五步，把糖还回去。小花刚给出去两颗，现在问原来，把两颗糖还回去。六加二等于八。小花原来有八颗！",calc:"6 + 2 = 8"},
     {text:"第六步：验算。小花原来 8 颗，给出去 2 颗剩 6 颗；小明原来 4 颗，收到 2 颗变 6 颗。一样多，答对了！",say:"第六步，验算。小花原来八颗，给出去两颗，还剩六颗。小明原来四颗，收到两颗，也是六颗。一样多，答对了。",calc:"8 \u2212 2 = 6"}
   ]
 });
@@ -282,9 +307,9 @@ makeExample({
   steps:[
     {text:"第一步：找角色。谁把糖给出去了？是【小明】。谁收到了糖？是【小花】。",say:"第一步，找角色。谁把糖给出去了？是小明。谁收到了糖？是小花。"},
     {text:"第二步：先摆一摆。小花原来有 6 颗，小明原来有 ? 颗，我们要想办法把它找出来。",say:"第二步，先摆一摆。小花原来有六颗糖。小明原来有多少颗？这是我们要求的问题。",action:"init"},
-    {text:"第三步：给糖。小明拿出 2 颗，飞到小花手里，小花变成 8 颗。",say:"第三步，给糖。小明拿出两颗糖，飞到小花手里。小花的糖从六颗变成八颗。",action:"move"},
-    {text:"第四步：算一样多。小花 6 + 2 = 8，给完后两人一样多，所以小明现在也是 8 颗。",say:"第四步，算一样多。小花收到两颗变成八颗。给完后两人一样多，所以小明现在也是八颗。算式是六加二等于八。",calc:"6 + 2 = 8"},
-    {text:"第五步：把糖还回去。小明刚给出去 2 颗，现在问原来，就要把 2 颗还回去：8 + 2 = 10。",say:"第五步，把糖还回去。小明刚给出去两颗，现在问原来，就要把两颗糖还回去。八加二等于十。小明原来有十颗。",calc:"8 + 2 = 10"},
+    {text:"第三步：给糖。小明给了小花 2 颗，这 2 颗糖从小明手里送过去，小花变成 8 颗（小明原来有几颗，先不着急看）。",say:"第三步，给糖。小明给了小花两颗糖。这两颗糖从小明手里送过去。小花从六颗变成八颗。小明原来有几颗？先不着急看。",action:"move"},
+    {text:"第四步：算一样多。小花 6 + 2 = 8，给完后两人一样多，所以小明现在也是 8 颗。",say:"第四步，算一样多。小花收到两颗变成八颗。给完后两人一样多，所以小明现在也是八颗。算式是六加二等于八。",action:"shared",calc:"6 + 2 = 8"},
+    {text:"第五步：把糖还回去。小明刚给出去 2 颗，现在问原来，把 2 颗还回去：8 + 2 = 10，小明原来有 10 颗！",say:"第五步，把糖还回去。小明刚给出去两颗，现在问原来，把两颗糖还回去。八加二等于十。小明原来有十颗！",calc:"8 + 2 = 10"},
     {text:"第六步：验算。小明原来 10 颗，给出去 2 颗剩 8 颗；小花原来 6 颗，收到 2 颗变 8 颗。一样多，答对了！",say:"第六步，验算。小明原来十颗，给出去两颗，还剩八颗。小花原来六颗，收到两颗，也是八颗。一样多，答对了。",calc:"10 \u2212 2 = 8"}
   ]
 });
