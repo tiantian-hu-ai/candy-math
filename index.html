@@ -21,9 +21,12 @@ h1{font-size:25px;font-weight:600;color:#A32D2D}
 .btn.primary{background:#E24B4A;color:#fff}
 .btn.ghost{background:#fff;border:1px solid #EAE2D4}
 .btn.mini{font-size:13px;padding:6px 12px}
+.btn.play{background:#E24B4A;color:#fff}
 .btn:disabled{opacity:.45}
 .btn-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px;align-items:center}
 .btn-row .spacer{flex:1}
+.mini-player{margin-top:10px}
+.mini-player .section{margin-top:0;padding:12px;background:#FDFBF5;box-shadow:none}
 .stage{display:flex;gap:8px;margin-top:14px;align-items:stretch;position:relative}
 .kid{flex:1;min-width:0;background:#FFFDF8;border-radius:14px;padding:10px;border:1px solid #EAE2D4}
 .kid .name{font-size:16px;font-weight:600;text-align:center}
@@ -164,7 +167,7 @@ function moveCandies(fromPlate,toPlate,count){
   });
 }
 
-function makeExample(cfg){
+function makeExample(cfg, container){
   var html='<section class="section example" id="'+cfg.id+'">'+
     '<div class="ex-head"><span class="badge">例题 '+cfg.no+'</span><h2>'+cfg.title+'</h2></div>'+
     '<p class="q-text">'+cfg.text+'</p>'+
@@ -185,7 +188,7 @@ function makeExample(cfg){
     '<p class="progress" id="'+cfg.id+'-progress">0 / '+cfg.steps.length+'</p>'+
     '<div class="done-tip" id="'+cfg.id+'-done" style="display:none">做完啦！点「重新开始」再做一遍。</div>'+
   '</section>';
-  var wrap=document.getElementById("examplesWrap");
+  var wrap=container || document.getElementById("examplesWrap");
   var tmp=document.createElement("div");
   tmp.innerHTML=html;
   var readBtn=tmp.querySelector('[data-act="read"]');
@@ -327,6 +330,26 @@ var PROBLEMS=[
   {type:"B",receiver:"小花",giver:"小明",n:3,receiverStart:2}
 ];
 
+function practiceCfg(p, idx){
+  var giver=p.giver, receiver=p.receiver;
+  var text=receiver+"有 "+p.receiverStart+" 颗糖果，"+giver+"给了"+receiver+" "+p.n+" 颗后，两人的糖果一样多。请问"+giver+"原来有几颗糖果？";
+  return {
+    id:"pp"+idx, no:idx,
+    title:"第 "+idx+" 题 · "+giver+"给"+receiver+" "+p.n+" 颗",
+    text:text,
+    giver:giver, receiver:receiver, n:p.n,
+    receiverStart:p.receiverStart, giveAfter:p.giveAfter, giverStart:p.answer,
+    steps:[
+      {text:"第一步：找角色。谁把糖给出去了？是【"+giver+"】。谁收到了糖？是【"+receiver+"】。",say:"第一步，找角色。谁把糖给出去了？是"+giver+"。谁收到了糖？是"+receiver+"。"},
+      {text:"第二步：摆一摆。"+receiver+"原来有 "+p.receiverStart+" 颗，"+giver+"原来有 ? 颗，我们要想办法把它找出来。",say:"第二步，摆一摆。"+receiver+"原来有 "+p.receiverStart+" 颗。"+giver+"原来有多少颗？我们要想办法把它找出来。",action:"init"},
+      {text:"第三步：给糖。"+giver+"给了"+receiver+" "+p.n+" 颗，这 "+p.n+" 颗糖送过去以后，"+receiver+"变成 "+p.giveAfter+" 颗（"+giver+"原来有几颗，先不着急看）。",say:"第三步，给糖。"+giver+"给了"+receiver+" "+p.n+" 颗糖，送过去以后，"+receiver+"变成 "+p.giveAfter+" 颗。"+giver+"原来有几颗？先不着急看。",action:"move"},
+      {text:"第四步：算一样多。"+receiver+" "+p.receiverStart+" + "+p.n+" = "+p.giveAfter+"，给完后两人一样多，所以"+giver+"现在也是 "+p.giveAfter+" 颗。",say:"第四步，算一样多。"+receiver+"收到 "+p.n+" 颗变成 "+p.giveAfter+" 颗。给完后两人一样多，所以"+giver+"现在也是 "+p.giveAfter+" 颗。",action:"shared",calc:p.receiverStart+" + "+p.n+" = "+p.giveAfter},
+      {text:"第五步：把糖还回去。"+giver+"刚给出去 "+p.n+" 颗，把 "+p.n+" 颗还回去："+p.giveAfter+" + "+p.n+" = "+p.answer+"，"+giver+"原来有 "+p.answer+" 颗！",say:"第五步，把糖还回去。"+giver+"刚给出去 "+p.n+" 颗，现在问原来，把糖还回去。"+p.giveAfter+" 加 "+p.n+" 等于 "+p.answer+"。"+giver+"原来有 "+p.answer+" 颗！",calc:p.giveAfter+" + "+p.n+" = "+p.answer},
+      {text:"第六步：验算。"+p.answer+" − "+p.n+" = "+p.giveAfter+"，和"+receiver+"一样多，答对了！",say:"第六步，验算。"+p.answer+" 减 "+p.n+" 等于 "+p.giveAfter+"，和"+receiver+"一样多，答对了！",calc:p.answer+" \u2212 "+p.n+" = "+p.giveAfter}
+    ]
+  };
+}
+
 function buildPractice(){
   var list=document.getElementById("practiceList");
   PROBLEMS.forEach(function(p,i){
@@ -344,9 +367,10 @@ function buildPractice(){
       '<p class="q-text">'+text+'</p>'+
       '<div class="answer-row"><span>原来有</span><input type="number" inputmode="numeric" placeholder="?" aria-label="答案"><span>颗</span><button class="btn primary mini" data-act="check">检查</button></div>'+
       '<div class="feedback" data-role="fb"></div>'+
+      '<div class="btn-row summary-line"><button class="btn mini play" data-act="play">播放讲解动画</button><button class="btn mini" data-act="talk">朗读讲解</button></div>'+
+      '<div class="mini-player" data-role="player"></div>'+
       '<details><summary>看讲解（含答案）</summary>'+
         '<ol class="step-list"><li>'+s1+'</li><li>'+s2+'</li><li>'+s3+'</li><li>'+s4+'</li><li class="answer-line">答案：'+p.answer+' 颗</li></ol>'+
-        '<div class="btn-row summary-line"><button class="btn mini" data-act="speak">朗读讲解</button></div>'+
       '</details>';
     list.appendChild(card);
     var input=card.querySelector("input");
@@ -368,7 +392,22 @@ function buildPractice(){
     card.querySelector('[data-act="check"]').addEventListener("click",check);
     input.addEventListener("keydown",function(e){if(e.key==="Enter"){check();}});
     card.querySelector('[data-act="read"]').addEventListener("click",function(){speak(text);});
-    card.querySelector('[data-act="speak"]').addEventListener("click",function(){speak(stepsText);});
+    card.querySelector('[data-act="talk"]').addEventListener("click",function(){speak(stepsText);});
+    var playerEl=card.querySelector('[data-role="player"]');
+    var playBtn=card.querySelector('[data-act="play"]');
+    var open={btn:null,player:null};
+    playBtn.addEventListener("click",function(){
+      if(open.btn===playBtn){
+        open.btn.textContent="播放讲解动画";
+        open.player.innerHTML="";
+        open={btn:null,player:null};
+        return;
+      }
+      if(open.btn){open.btn.textContent="播放讲解动画";open.player.innerHTML="";}
+      makeExample(practiceCfg(p,i+1),playerEl);
+      playBtn.textContent="收起讲解";
+      open={btn:playBtn,player:playerEl};
+    });
   });
 }
 buildPractice();
