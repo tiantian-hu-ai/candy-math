@@ -95,7 +95,7 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 <div class="voice-ctl">
 <span class="voice-label">朗读声音：</span>
 <div class="voice-btns">
-<button class="voice-btn" id="voiceCute" type="button">可爱娃娃音</button>
+<button class="voice-btn" id="voiceCute" type="button">柔和童声</button>
 <button class="voice-btn" id="voiceNormal" type="button">标准语音</button>
 </div>
 </div>
@@ -148,6 +148,22 @@ var voiceNormalBtn=document.getElementById("voiceNormal");
 if(voiceCuteBtn){voiceCuteBtn.addEventListener("click",function(){setVoiceMode("cute");});}
 if(voiceNormalBtn){voiceNormalBtn.addEventListener("click",function(){setVoiceMode("normal");});}
 setVoiceMode(voiceMode);
+function pickVoice(){
+  var zh=voices.filter(function(v){return /^zh[-_]?CN/i.test(v.lang||"");});
+  if(!zh.length){zh=voices.filter(function(v){return /^zh/i.test(v.lang||"");});}
+  var levels=[
+    /premium|enhanced|neural|natural|high.quality|zh-CN.*Network/i,
+    /tingting|ting-ting|婷婷|xiaoxiao|晓晓|yaoyao|瑶瑶|meijia|mei-jia|美佳/i,
+    /^zh/i
+  ];
+  for(var i=0;i<levels.length;i++){
+    for(var j=0;j<zh.length;j++){
+      var n=(zh[j].name||"").toLowerCase();
+      if(levels[i].test(n)){return zh[j];}
+    }
+  }
+  return zh[0]||null;
+}
 function speak(text){
   if(!window.speechSynthesis){return;}
   try{
@@ -155,20 +171,9 @@ function speak(text){
     synth.cancel();
     var u=new SpeechSynthesisUtterance(text);
     u.lang="zh-CN";
-    if(voiceMode==="cute"){u.rate=0.92;u.pitch=1.65;}
-    else{u.rate=0.85;u.pitch=1.05;}
-    var zh=voices.filter(function(v){return /^zh[-_]?CN/i.test(v.lang||"");});
-    if(!zh.length){zh=voices.filter(function(v){return /^zh/i.test(v.lang||"");});}
-    var preferred=["tingting","ting-ting","婷婷","xiaoxiao","晓晓","yaoyao","瑶瑶","meijia","mei-jia","美佳"];
-    var head=null;
-    for(var i=0;i<zh.length;i++){
-      var n=(zh[i].name||"").toLowerCase();
-      for(var j=0;j<preferred.length;j++){
-        if(n.indexOf(preferred[j])>=0){head=zh[i];break;}
-      }
-      if(head){break;}
-    }
-    u.voice=head||zh[0]||null;
+    if(voiceMode==="cute"){u.rate=0.9;u.pitch=1.18;u.volume=1;}
+    else{u.rate=0.85;u.pitch=1.05;u.volume=1;}
+    u.voice=pickVoice();
     synth.speak(u);
   }catch(e){}
 }
