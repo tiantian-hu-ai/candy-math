@@ -78,6 +78,10 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 .bus-badge{font-size:13px;border-radius:10px;padding:8px 6px;text-align:center}
 .bus-badge.down{background:#FDF1DC;color:#BA7517;border:1px dashed #F4C470}
 .bus-badge.up{background:#EAF3DE;color:#3B6D11;border:1px dashed #97C459}
+.voice-ctl{display:flex;align-items:center;gap:10px;flex-wrap:wrap;background:#fff;border:1px solid #EAE2D4;border-radius:12px;padding:8px 12px;margin-top:12px;font-size:13px;color:#5A4630}
+.voice-btns{display:flex;gap:6px}
+.voice-btn{border:1px solid #D8CEBE;background:#fff;border-radius:999px;padding:6px 12px;font-size:13px;color:#5A4630;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.voice-btn.active{background:#F08BB4;border-color:#F08BB4;color:#fff}
 </style>
 </head>
 <body>
@@ -87,6 +91,14 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 <h1>公交车 &amp; 分糖果</h1>
 <p class="sub">先看例题（有动画、有朗读），再做练习题。建议用手机 Safari 或 Chrome，打开声音。</p>
 </header>
+
+<div class="voice-ctl">
+<span class="voice-label">朗读声音：</span>
+<div class="voice-btns">
+<button class="voice-btn" id="voiceCute" type="button">可爱娃娃音</button>
+<button class="voice-btn" id="voiceNormal" type="button">标准语音</button>
+</div>
+</div>
 
 <details class="section tips">
 <summary>给家长的话：怎么用这个页面</summary>
@@ -117,18 +129,46 @@ summary{cursor:pointer;color:#185FA5;font-size:15px}
 (function(){
 var COLORS=["#E24B4A","#F5A623","#7CC576","#5AA9E6","#F08BB4"];
 var voices=[];
+var voiceMode="cute";
+try{if(window.localStorage&&localStorage.getItem("candyVoice")==="normal"){voiceMode="normal";}}catch(e){}
 function refreshVoices(){try{voices=window.speechSynthesis?window.speechSynthesis.getVoices():[]}catch(e){}}
 if(window.speechSynthesis){refreshVoices();window.speechSynthesis.onvoiceschanged=refreshVoices;}
+function setVoiceMode(m){
+  voiceMode=m;
+  try{window.localStorage.setItem("candyVoice",m);}catch(e){}
+  var cuteBtn=document.getElementById("voiceCute");
+  var normalBtn=document.getElementById("voiceNormal");
+  if(cuteBtn&&normalBtn){
+    if(m==="cute"){cuteBtn.classList.add("active");normalBtn.classList.remove("active");}
+    else{normalBtn.classList.add("active");cuteBtn.classList.remove("active");}
+  }
+}
+var voiceCuteBtn=document.getElementById("voiceCute");
+var voiceNormalBtn=document.getElementById("voiceNormal");
+if(voiceCuteBtn){voiceCuteBtn.addEventListener("click",function(){setVoiceMode("cute");});}
+if(voiceNormalBtn){voiceNormalBtn.addEventListener("click",function(){setVoiceMode("normal");});}
+setVoiceMode(voiceMode);
 function speak(text){
   if(!window.speechSynthesis){return;}
   try{
     var synth=window.speechSynthesis;
     synth.cancel();
     var u=new SpeechSynthesisUtterance(text);
-    u.lang="zh-CN";u.rate=0.85;u.pitch=1.05;
-    var zh=voices.filter(function(v){return /^zh/i.test(v.lang||"")});
-    zh.sort(function(a,b){return /CN/i.test(b.lang||"")?-1:1});
-    if(zh.length){u.voice=zh[0];}
+    u.lang="zh-CN";
+    if(voiceMode==="cute"){u.rate=0.92;u.pitch=1.65;}
+    else{u.rate=0.85;u.pitch=1.05;}
+    var zh=voices.filter(function(v){return /^zh[-_]?CN/i.test(v.lang||"");});
+    if(!zh.length){zh=voices.filter(function(v){return /^zh/i.test(v.lang||"");});}
+    var preferred=["tingting","ting-ting","婷婷","xiaoxiao","晓晓","yaoyao","瑶瑶","meijia","mei-jia","美佳"];
+    var head=null;
+    for(var i=0;i<zh.length;i++){
+      var n=(zh[i].name||"").toLowerCase();
+      for(var j=0;j<preferred.length;j++){
+        if(n.indexOf(preferred[j])>=0){head=zh[i];break;}
+      }
+      if(head){break;}
+    }
+    u.voice=head||zh[0]||null;
     synth.speak(u);
   }catch(e){}
 }
